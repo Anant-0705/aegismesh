@@ -1,0 +1,25 @@
+{
+  "name": "aegismesh",
+  "version": "2.0.0",
+  "description": "AegisMesh — Zero-Trust Runtime Firewall, Taint-Tracker & Policy Enforcement Gateway for Agentic AI",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "benchmark": "tsx scripts/benchmark.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}
