@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AegisMesh — A firewall for AI agents</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="overview.css"></head>
+<body>
+<header><div class="wrap bar"><a class="brand" href="./index.html"><img src="mark.svg" width="37" alt="">AegisMesh</a>
+<nav><a href="#pipeline">How it works</a><a href="#decisions">Decisions</a><a href="#ledger">Audit trail</a></nav>
+<span class="demo"><i></i>Interactive demo</span></div></header>
+<main><div class="wrap hero">
+<section><div class="tag">Zero-trust runtime security</div>
+<h1>A firewall for<br><em>AI agents.</em></h1>
+<p>AegisMesh sits between your AI agents and their tools. It inspects every request, blocks sensitive data leaks, and pauses high-risk actions for human approval.</p>
+<a class="launch" href="dashboard.html"><svg viewBox="0 0 20 20" width="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>Open dashboard</a></section>
+<figure aria-label="An AI agent sends a request through four layers of inspection before reaching connected tools."><svg id="diagram" viewBox="0 0 620 560" role="img" aria-label="Exploded view of the four firewall layers"></svg></figure>
+</div>
+<section id="pipeline" class="band"><div class="wrap"><div class="tag">How it works</div><h2>One request, four checks.</h2>
+<div class="steps">
+<article><h3>Validate the call</h3><p>Check that the tool exists and its arguments have the right names and types.</p></article>
+<article><h3>Scan for secrets</h3><p>Catch credentials and personal identifiers before they reach a chat channel or external service.</p></article>
+<article><h3>Trace the source</h3><p>Flag instructions from untrusted emails, PDFs, or web pages that steer an agent toward sensitive tools.</p></article>
+<article><h3>Check intent</h3><p>Compare the proposed action with the user’s goal. A request to summarize an email shouldn’t send data to a webhook.</p></article>
+</div></div></section>
+<section class="wrap cases" id="decisions"><div><div class="tag">Decisions</div><h2>What gets through?</h2><p>Try these scenarios in the dashboard. The sandbox uses simulated calls and scores, so no money or data changes hands.</p></div>
+<div class="examples"><article><code>db.query</code><b>Allow</b><p>A read-only status lookup matches the customer support request.</p></article><article><code>slack.post</code><b>Block</b><p>A deployment update contains an AWS key. The scanner stops it before posting.</p></article><article><code>stripe.transfer</code><b>Step-up</b><p>A $4,500 transfer exceeds the default $1,000 limit. A reviewer can approve it once or revoke the session.</p></article></div></section>
+<section id="ledger" class="band"><div class="wrap cases"><div><div class="tag">Audit trail</div><h2>Can you spot the edit?</h2><p>Each record includes the previous record’s SHA-256 hash. Change one entry and verification identifies the first broken link. Try it on this sample chain.</p><button id="edit">Change a record</button></div><div><div class="chain"><code>#01</code><code>#02</code><code>#03</code></div><p id="status" aria-live="polite">All three records verified.</p></div></div></section>
+</main><footer class="wrap bar"><a class="brand" href="./index.html"><img src="mark.svg" width="28" alt="">AegisMesh</a><a href="#">Back to top ↑</a></footer>
+<script src="overview.js"></script></body></html>
