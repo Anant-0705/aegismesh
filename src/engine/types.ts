@@ -67,7 +67,7 @@ export interface InspectionRecord {
   decision: Verdict;
   verdict: Verdict;
   audit: boolean;
-  semanticProvider: 'gemini-2.5-flash' | 'deterministic-guard';
+  semanticProvider: 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite' | 'deterministic-guard';
   scopedTokenId?: string;
   output: JsonRpcResponse;
   response: Record<string, unknown>;

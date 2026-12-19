@@ -150,6 +150,6 @@ bootstrap().then(()=>{
  rawText=pretty(draft)
  current=db.requests[0]
  const foot=document.querySelector('footer span')
- if(foot)foot.textContent='AegisMesh Live Engine · Zod + DLP + Taint + '+(db.geminiEnabled?'Gemini 2.5 Flash':'Deterministic Guard')+' · SHA-256 Ledger'
+ if(foot)foot.textContent='AegisMesh Live Engine · Zod + DLP + Taint + '+(db.geminiEnabled?'Gemini 4 Hydrogen':'Deterministic Guard')+' · SHA-256 Ledger'
  go(0)
 }).catch(e=>toast('Backend offline: '+e.message))

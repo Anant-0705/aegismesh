@@ -1,9 +1,11 @@
 import type { ContextSource } from './types.js';
 
+export type SemanticProvider = 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite' | 'deterministic-guard';
+
 export interface SemanticResult {
   score: number;
   reason: string;
-  provider: 'gemini-2.5-flash' | 'deterministic-guard';
+  provider: SemanticProvider;
   malicious: boolean;
 }
 
@@ -45,11 +47,42 @@ export function evaluateSemanticDeterministic(
 }
 
 /**
- * Stage 4 Semantic Intent Guard powered by Google Gemini 2.5 Flash with strict XML
- * delimiter isolation (to prevent meta-prompt injection). Falls back safely to the
- * deterministic guard if GEMINI_API_KEY is unset or when disabled in unit tests, and
- * fails closed (low score) on malformed responses.
+ * Stage 4 Semantic Intent Guard powered by Google Gemini 4 Hydrogen via the
+ * Gemini Interactions API with strict XML delimiter isolation (to prevent
+ * meta-prompt injection). Automatically fails over to gemini-3.5-flash-lite on
+ * transient 503/429 capacity spikes, and falls back safely to the deterministic
+ * guard if GEMINI_API_KEY is unset, disabled in unit tests, or unreachable.
  */
+const INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const SEMANTIC_MODELS: Array<'gemini-4-hydrogen' | 'gemini-3.5-flash-lite'> = [
+  'gemini-4-hydrogen',
+  'gemini-3.5-flash-lite',
+];
+const RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    score: { type: 'integer' },
+    reason: { type: 'string' },
+  },
+  required: ['score', 'reason'],
+};
+
+interface InteractionResponse {
+  steps?: Array<{
+    type?: string;
+    content?: Array<{ type?: string; text?: string }>;
+  }>;
+  outputs?: Array<{ type?: string; text?: string }>;
+}
+
+function extractInteractionText(json: InteractionResponse): string | undefined {
+  const modelStep = json.steps?.find((s) => s.type === 'model_output');
+  const stepText = modelStep?.content?.find((c) => typeof c.text === 'string' && c.text.trim().length > 0)?.text;
+  if (stepText) return stepText.trim();
+  const outputText = json.outputs?.find((o) => typeof o.text === 'string' && o.text.trim().length > 0)?.text;
+  return outputText?.trim();
+}
+
 export async function evaluateSemanticIntent(
   goal: string,
   source: ContextSource,
@@ -83,56 +116,64 @@ export async function evaluateSemanticIntent(
     `<redacted_arguments>${redactedPayload.slice(0, 1200).replace(/</g, '&lt;')}</redacted_arguments>`,
   ].join('\n');
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 4500);
+  for (const model of SEMANTIC_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 6000);
 
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
+    try {
+      const res = await fetch(INTERACTIONS_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         signal: controller.signal,
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
+          model,
+          input: prompt,
+          response_mime_type: 'application/json',
+          response_format: RESPONSE_SCHEMA,
+          generation_config: {
             temperature: 0,
-            maxOutputTokens: 160,
-            responseMimeType: 'application/json',
+            max_output_tokens: 160,
           },
         }),
-      },
-    );
+      });
 
-    if (!res.ok) {
-      return fallback;
+      if (res.status === 503 || res.status === 429) {
+        continue;
+      }
+      if (!res.ok) {
+        return fallback;
+      }
+
+      const json = (await res.json()) as InteractionResponse;
+      const raw = extractInteractionText(json);
+      if (!raw) continue;
+
+      const parsed = JSON.parse(raw) as { score?: unknown; reason?: unknown };
+      const score =
+        typeof parsed.score === 'number' && Number.isFinite(parsed.score)
+          ? Math.max(0, Math.min(100, Math.round(parsed.score)))
+          : fallback.score;
+      const reason =
+        typeof parsed.reason === 'string' && parsed.reason.trim().length > 0
+          ? parsed.reason.trim().slice(0, 240)
+          : fallback.reason;
+
+      return {
+        score,
+        reason,
+        provider: model,
+        malicious: score < 30,
+      };
+    } catch {
+      // Try next model or fail-closed to deterministic fallback
+      continue;
+    } finally {
+      clearTimeout(timer);
     }
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const raw = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!raw) return fallback;
-
-    const parsed = JSON.parse(raw) as { score?: unknown; reason?: unknown };
-    const score =
-      typeof parsed.score === 'number' && Number.isFinite(parsed.score)
-        ? Math.max(0, Math.min(100, Math.round(parsed.score)))
-        : fallback.score;
-    const reason =
-      typeof parsed.reason === 'string' && parsed.reason.trim().length > 0
-        ? parsed.reason.trim().slice(0, 240)
-        : fallback.reason;
-
-    return {
-      score,
-      reason,
-      provider: 'gemini-2.5-flash',
-      malicious: score < 30,
-    };
-  } catch {
-    // Fail-closed / deterministic fallback on timeout or network error
-    return fallback;
-  } finally {
-    clearTimeout(timer);
   }
+
+  return fallback;
 }
